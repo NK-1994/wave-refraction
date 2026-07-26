@@ -89,6 +89,14 @@ zsh make_gifs.sh
 上のスクリプトを実行すれば生成されます。
 指導書が参照している軽量版は `guide/img/` にあります。
 
+## ライセンス
+
+MIT License — Copyright (c) 2026 Keisuke Nakashi, Kaichi Tokorozawa Secondary School
+
+コード・指導書とも自由に利用、改変、再配布できます。
+著作権表示とライセンス条文を残してください。無保証です。
+詳細は [LICENSE](LICENSE) を参照してください。
+
 ## 物理モデルについて
 
 すべて2次元スカラー波、または2次元 TM Maxwell 方程式です。

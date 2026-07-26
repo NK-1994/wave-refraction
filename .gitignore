@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# 容量の大きい生成物（スクリプトで再生成できるので追跡しない）
+#   指導書が参照する軽量版は guide/img/ にあり、そちらは追跡する。
+/negative_index.gif
+/refraction_beam.gif
+/refraction_anim.gif
+/negative_zoom/*.gif
+/gifs/*.gif
+
+# Julia
+Manifest.toml
+*.jl.cov
+*.jl.mem

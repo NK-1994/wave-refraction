@@ -1,0 +1,1239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波の屈折と負の屈折率メタマテリアル ― Julia による数値シミュレーション入門</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1a1a; --muted: #666; --rule: #e0e0e0;
+    --code-bg: #f6f6f4; --accent: #b03a2e; --note-bg: #fdf6e3;
+    --warn-bg: #fdeaea; --warn-br: #d94f4f; --ok-bg: #eef7ee; --ok-br: #4f9d4f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e6e6e6; --muted: #9aa0a6; --rule: #333;
+      --code-bg: #1f2228; --accent: #ff8a75; --note-bg: #24211a;
+      --warn-bg: #2a1c1c; --warn-br: #c65b5b; --ok-bg: #1a241a; --ok-br: #5fa85f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+    line-height: 1.85; font-size: 16px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 3rem 1.25rem 6rem; }
+  h1 { font-size: 1.85rem; line-height: 1.4; margin: 0 0 .4rem; }
+  h2 {
+    font-size: 1.35rem; margin: 3.5rem 0 1rem; padding-top: 1rem;
+    border-top: 2px solid var(--rule);
+  }
+  h3 { font-size: 1.08rem; margin: 2.2rem 0 .6rem; color: var(--accent); }
+  h4 { font-size: 1rem; margin: 1.6rem 0 .4rem; }
+  p, li { margin: .7rem 0; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code-bg); padding: .12em .35em; border-radius: 3px;
+    font-size: .9em;
+  }
+  pre {
+    background: var(--code-bg); padding: 1rem 1.1rem; border-radius: 6px;
+    overflow-x: auto; border: 1px solid var(--rule); font-size: .875rem;
+    line-height: 1.6;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .lead { color: var(--muted); font-size: 1.02rem; }
+  .box { padding: .9rem 1.1rem; border-radius: 6px; margin: 1.4rem 0; }
+  .note { background: var(--note-bg); border-left: 4px solid #c9a227; }
+  .warn { background: var(--warn-bg); border-left: 4px solid var(--warn-br); }
+  .ok   { background: var(--ok-bg);   border-left: 4px solid var(--ok-br); }
+  .box p:first-child, .box ul:first-child { margin-top: 0; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1.4rem 0; font-size: .93rem; }
+  th, td { border: 1px solid var(--rule); padding: .5rem .7rem; text-align: left; }
+  th { background: var(--code-bg); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 1.8rem 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; }
+  figcaption { color: var(--muted); font-size: .87rem; margin-top: .5rem; }
+  nav.toc {
+    background: var(--code-bg); border: 1px solid var(--rule);
+    border-radius: 6px; padding: 1.1rem 1.4rem; margin: 2.5rem 0;
+  }
+  nav.toc ol { margin: .3rem 0; padding-left: 1.4rem; }
+  nav.toc li { margin: .25rem 0; }
+  nav.toc a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--rule); }
+  nav.toc a:hover { border-bottom-color: var(--accent); color: var(--accent); }
+  .formula {
+    background: var(--code-bg); padding: .8rem 1.1rem; border-radius: 6px;
+    margin: 1.1rem 0; font-family: ui-monospace, Menlo, monospace;
+    font-size: .95rem; overflow-x: auto; border: 1px solid var(--rule);
+  }
+  hr { border: none; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
+  .small { font-size: .88rem; color: var(--muted); }
+  kbd {
+    background: var(--code-bg); border: 1px solid var(--rule); border-bottom-width: 2px;
+    border-radius: 4px; padding: .1em .4em; font-size: .85em;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>波の屈折と負の屈折率メタマテリアル</h1>
+<p class="lead">Julia による数値シミュレーション入門 ―― 環境構築から負の屈折率の再現まで</p>
+
+<div class="box note">
+<p><strong>この文書の目標</strong></p>
+<p>Julia を一度も触ったことがなく、数値計算の経験もない状態から出発して、最終的に
+<strong>「負の屈折率をもつ物質に波が斜めに入射したときの時間発展」</strong>を自分の手で計算し、
+アニメーションとして可視化できるようになることです。</p>
+<p>上から順に読み、書かれているコードを実際に打ち込んで実行してください。
+各段階の終わりに「この段階で何が確認できたか」を必ず数値で検証します。
+<strong>絵がそれらしく見えることと、計算が正しいことは別物です。</strong>
+このことは本文で繰り返し出てきます。</p>
+</div>
+
+<h3>完成イメージ</h3>
+<figure>
+  <img src="img/negative_index.gif" alt="負の屈折率スラブに斜め入射した波の時間発展">
+  <figcaption>最終目標。真空中を進んできたビームが、負の屈折率をもつ板（中央の2本の線の間）に入ると
+  <strong>法線の同じ側に折れ曲がり</strong>、板を出ると元の向きに戻ります。軌跡が Z 字になるのが負の屈折の特徴です。
+  板の中では波の山が進行方向と<strong>逆向き</strong>に流れていくのが見えます。</figcaption>
+</figure>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#ch1">環境構築（macOS）</a></li>
+  <li><a href="#ch2">Julia の基礎 ―― この計算に必要な分だけ</a></li>
+  <li><a href="#ch3">微分方程式を数値的に解くとはどういうことか</a></li>
+  <li><a href="#ch4">段階1：平面波の斜め入射を解析的に解く</a></li>
+  <li><a href="#ch5">段階2：波動方程式を時間発展で解く（FDTD）</a></li>
+  <li><a href="#ch6">段階3：有限の幅をもつビームにする</a></li>
+  <li><a href="#ch7">段階4：なぜ Maxwell 方程式が必要か</a></li>
+  <li><a href="#ch8">段階5：負の屈折率</a></li>
+  <li><a href="#ch9">よくある失敗と、その見つけ方</a></li>
+  <li><a href="#ch10">付録</a></li>
+</ol>
+</nav>
+
+
+<!-- ============================================================ -->
+<h2 id="ch1">1. 環境構築（macOS）</h2>
+
+<h3>1.1 Julia をインストールする</h3>
+
+<p>macOS のパッケージマネージャ <strong>Homebrew</strong> 経由で入れます。
+研究で使う他のツール（git、ImageMagick、ffmpeg など）も同じ仕組みで管理できるようになるので、
+最初にこれを入れておくのが結局いちばん楽です。</p>
+
+<h4>手順1：Homebrew を入れる</h4>
+
+<p>ターミナル（<kbd>⌘</kbd>+<kbd>Space</kbd> で「ターミナル」と入力して起動）で次を実行します。</p>
+
+<pre><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</code></pre>
+
+<p>途中で <code>Press RETURN to continue</code> と出たら <kbd>Enter</kbd>、
+<code>Password:</code> と出たら <strong>Mac のログインパスワード</strong>を入力します
+（打っても画面には何も表示されませんが、入力はされています）。</p>
+
+<p>すでに Homebrew が入っている場合は、この手順は飛ばして構いません。
+入っているかどうかは <code>brew --version</code> で確認できます。</p>
+
+<div class="box warn">
+<p><strong>Apple シリコン（M1 以降）の Mac では PATH の設定が必要です</strong></p>
+<p>インストールの最後に <code>Next steps:</code> として2行のコマンドが表示されます。
+そこに書かれているとおりに実行してください。表示を見逃した場合は次を実行します。</p>
+<pre><code>echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' &gt;&gt; ~/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv)"</code></pre>
+<p>Intel Mac の場合は <code>/usr/local/bin/brew</code> になります。</p>
+</div>
+
+<h4>手順2：Julia を入れる</h4>
+
+<pre><code>brew install julia</code></pre>
+
+<p>数分かかります。終わったら確認します。</p>
+
+<pre><code>julia --version
+which julia</code></pre>
+
+<p><code>julia version 1.12.2</code> のように表示され、
+<code>which julia</code> が <code>/opt/homebrew/bin/julia</code> を返せば成功です
+（バージョンの数字は違っていて構いません。1.9 以降なら本文のコードはそのまま動きます）。</p>
+
+<div class="box note">
+<p><strong>更新のしかた</strong></p>
+<pre><code>brew update &amp;&amp; brew upgrade julia</code></pre>
+<p>ただし、動いている研究コードがあるときに安易にバージョンを上げないでください。
+Julia はマイナーバージョン間で挙動が変わることがあります。</p>
+</div>
+
+<div class="box warn">
+<p><strong>うまくいかないとき</strong></p>
+<ul>
+<li><code>command not found: brew</code> → 上の PATH 設定をしたか確認。
+それでも駄目ならターミナルを一度閉じて開き直してください</li>
+<li><code>command not found: julia</code> → <code>brew list --versions julia</code> で
+インストール済みか確認。入っているのに見つからないなら PATH の問題です</li>
+<li><code>curl</code> が証明書エラーになる → 大学のネットワークのプロキシが原因のことがあります。
+公式サイト <code>https://julialang.org/downloads/</code> から <code>.dmg</code> を落として
+手動で入れても構いません</li>
+</ul>
+</div>
+
+<h3>1.2 エディタを用意する</h3>
+
+<p>コードは <strong>Visual Studio Code</strong> で書くのが標準的です。</p>
+
+<ol>
+<li><code>https://code.visualstudio.com/</code> からダウンロードしてインストール</li>
+<li>VS Code を起動し、左側の四角いアイコン（拡張機能）をクリック</li>
+<li>検索窓に <code>Julia</code> と入力し、<strong>Julia</strong>（発行元 julialang）をインストール</li>
+</ol>
+
+<p>これで <code>.jl</code> ファイルに色がつき、<kbd>⌃</kbd>+<kbd>Enter</kbd> で1行ずつ実行できるようになります。</p>
+
+<h3>1.3 REPL とパッケージのインストール</h3>
+
+<p>ターミナルで <code>julia</code> と打つと <strong>REPL</strong>（対話環境）が起動します。</p>
+
+<pre><code>$ julia
+               _
+   _       _ _(_)_     |  Documentation: https://docs.julialang.org
+  (_)     | (_) (_)    |
+   _ _   _| |_  __ _   |  Type "?" for help.
+  | | | | | | |/ _` |  |
+  | | |_| | | | (_| |  |  Version 1.12.2
+ _/ |\__'_|_|_|\__'_|  |
+|__/                   |
+
+julia&gt; 1 + 1
+2
+</code></pre>
+
+<p>ここで <kbd>]</kbd>（閉じ角括弧）を押すと、プロンプトが <code>pkg&gt;</code> に変わります。
+これが<strong>パッケージモード</strong>です。この計算には作図用の <code>Plots</code> だけあれば足ります。</p>
+
+<pre><code>julia&gt; ]
+(@v1.12) pkg&gt; add Plots</code></pre>
+
+<p>数分かかります。終わったら <kbd>Delete</kbd>（backspace）で普通のプロンプトに戻り、動作確認します。</p>
+
+<pre><code>julia&gt; using Plots
+julia&gt; gr()
+julia&gt; plot(0:0.1:2π, sin)
+julia&gt; savefig("test.png")</code></pre>
+
+<p>作業フォルダに <code>test.png</code> ができて、正弦波が描かれていれば準備完了です。</p>
+
+<div class="box note">
+<p><strong>知っておくと得なこと：Julia は最初の1回が遅い</strong></p>
+<p><code>using Plots</code> や最初の <code>plot()</code> は10〜30秒かかることがあります。
+これは Julia が実行時にコードを機械語へコンパイルしているためで、2回目以降は一瞬です
+（"time to first plot" 問題として知られています）。
+<strong>REPL を開きっぱなしにして作業する</strong>のがコツです。
+毎回 <code>julia foo.jl</code> と起動し直すと、そのたびにコンパイルが走ります。</p>
+</div>
+
+<h3>1.4 日本語フォントについて（重要）</h3>
+
+<p>Julia の標準作図バックエンド GR は、<strong>図の中に日本語や下付き文字（λ₀ の ₀ など）を描けません</strong>。
+豆腐（□）になります。本文のコードでは</p>
+
+<ul>
+<li>図の中のラベル → 英字とギリシャ文字（λ, θ, ω は描けます）</li>
+<li>ターミナルへの出力 → 日本語</li>
+</ul>
+
+<p>という使い分けをしています。真似してください。
+<code>GKS_FONTPATH</code> という環境変数でフォントを差し替える方法が紹介されていることがありますが、
+GR 自身の同梱フォントを見失って<strong>クラッシュします</strong>。やめたほうが無難です。</p>
+
+
+<!-- ============================================================ -->
+<h2 id="ch2">2. Julia の基礎 ―― この計算に必要な分だけ</h2>
+
+<p>言語仕様を網羅する必要はありません。以下だけ理解していれば、本文のコードは全部読めます。</p>
+
+<h3>2.1 変数と型</h3>
+
+<pre><code>x = 3.0          # Float64（倍精度浮動小数点）
+n = 3            # Int64（整数）
+z = 1 + 2im      # ComplexF64（複素数）。im が虚数単位
+s = "hello"      # String
+
+const λ0 = 1.0   # 定数。変更しないと約束する
+
+println(x, " ", z, " ", abs(z))   # 3.0 1 + 2im 2.23606797749979</code></pre>
+
+<div class="box note">
+<p><strong>ギリシャ文字が変数名に使える</strong></p>
+<p>Julia では <code>λ0</code>, <code>θ1</code>, <code>ω</code> をそのまま変数名にできます。
+REPL や VS Code で <code>\lambda</code> と打って <kbd>Tab</kbd> を押すと λ に変換されます。
+（<code>\theta</code>→θ、<code>\omega</code>→ω、<code>\epsilon</code>→ε、<code>\mu</code>→μ）
+数式とコードの見た目が揃うので、物理の計算では非常に読みやすくなります。</p>
+</div>
+
+<div class="box warn">
+<p><strong>グローバル変数は必ず <code>const</code> にする</strong></p>
+<p>Julia では、関数の外にある変数（グローバル変数）を関数の中から参照すると、
+型が確定できず<strong>実行速度が10〜100倍遅くなります</strong>。
+<code>const</code> を付けると型が固定され、この問題が消えます。
+本文のコードでパラメータがすべて <code>const</code> になっているのはこのためです。</p>
+</div>
+
+<h3>2.2 配列</h3>
+
+<p>数値計算の主役です。Julia の配列には他言語と違う点が2つあります。</p>
+
+<pre><code>a = zeros(3, 4)        # 3行4列、すべて 0.0 の行列
+a[1, 1] = 5.0          # 添字は 1 から始まる（0 ではない）
+size(a)                # (3, 4)
+
+v = range(0.0, 1.0, length = 5)   # 0.0, 0.25, 0.5, 0.75, 1.0
+collect(v)                        # 配列に変換</code></pre>
+
+<div class="box warn">
+<p><strong>1. 添字は 1 から始まる</strong>（C や Python は 0 から）</p>
+<p><strong>2. 列優先（column-major）で並んでいる</strong></p>
+<p><code>a[j, i]</code> という2次元配列は、メモリ上では <strong>第1添字 <code>j</code> が連続</strong>して並んでいます。
+つまり二重ループを書くときは</p>
+<pre><code>for i in 1:Nx        # 外側 = 第2添字
+    for j in 1:Ny    # 内側 = 第1添字（連続）
+        a[j, i] = ...
+    end
+end</code></pre>
+<p>の順にすると、メモリを順番に舐めることになりキャッシュ効率が上がります。
+逆にすると<strong>数倍遅くなります</strong>。本文のコードが常にこの順序なのはそのためです。</p>
+</div>
+
+<h3>2.3 ブロードキャスト（要素ごとの演算）</h3>
+
+<p>演算子や関数名の後に <code>.</code> を付けると「配列の各要素に適用」の意味になります。</p>
+
+<pre><code>a = [1.0, 2.0, 3.0]
+b = a .^ 2          # [1.0, 4.0, 9.0]
+c = sin.(a)         # 各要素に sin
+d = a .+ b          # 要素ごとの和
+a .*= 2             # a の各要素を2倍（新しい配列を作らない）</code></pre>
+
+<h3>2.4 制御構文と関数</h3>
+
+<pre><code>function laplacian(u, i, j, dx)
+    return (u[j, i+1] + u[j, i-1] + u[j+1, i] + u[j-1, i] - 4u[j, i]) / dx^2
+end
+
+if x > 0
+    println("正")
+elseif x == 0
+    println("零")
+else
+    println("負")
+end
+
+for n in 1:100
+    n % 10 == 0 && println(n)   # 「条件 && 処理」は簡易 if
+end</code></pre>
+
+<p>数字と変数の間の <code>*</code> は省略できます（<code>4u[j,i]</code> は <code>4 * u[j,i]</code>）。</p>
+
+<h3>2.5 高速化のための2つの注釈</h3>
+
+<pre><code>@inbounds for i in 2:(Nx-1)      # 配列の範囲チェックを省略（1.5〜2倍速くなる）
+    ...
+end
+
+s = @view a[:, 5]                # コピーを作らずに部分配列を参照する</code></pre>
+
+<div class="box warn">
+<p><code>@inbounds</code> は範囲外アクセスの検査を消すので、
+<strong>添字が確実に範囲内であると自分で確認してから</strong>使ってください。
+間違っていると、エラーではなく<strong>無関係なメモリを読んで静かに嘘の答えを出します</strong>。
+まず <code>@inbounds</code> なしで書いて動かし、正しいと確認してから付けるのが安全です。</p>
+</div>
+
+<h3>2.6 作図（Plots）</h3>
+
+<pre><code>using Plots
+gr()                                   # バックエンドの指定
+
+# 1次元
+plot(x, y, xlabel = "x", ylabel = "y", label = "sin")
+
+# 2次元（ヒートマップ）。z は z[j, i] = z[y方向, x方向] の並び
+heatmap(xs, ys, z,
+        c = cgrad(:RdBu, rev = true),  # 発散型カラーマップ（正=赤, 負=青）
+        clims = (-1, 1),               # 色の上下限を固定する
+        aspect_ratio = :equal)         # 縦横比を1:1に
+
+savefig("out.png")
+
+# アニメーション
+anim = Animation()
+for n in 1:100
+    plt = heatmap(xs, ys, u_at_time(n))
+    frame(anim, plt)                   # 1コマ追加
+end
+gif(anim, "out.gif", fps = 8)          # 再生速度 = fps</code></pre>
+
+<div class="box note">
+<p><strong><code>clims</code> は必ず固定する</strong></p>
+<p>指定しないと、Plots は<strong>各コマごとに</strong>色の範囲を自動調整します。
+すると振幅が変化しているのか色の基準が変わっているのか区別できない、
+意味のないアニメーションができあがります。</p>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch3">3. 微分方程式を数値的に解くとはどういうことか</h2>
+
+<h3>3.1 波動方程式</h3>
+
+<p>この文書で扱う波は、すべて次の式に従います。</p>
+
+<div class="formula">∂²u/∂t² = c² (∂²u/∂x² + ∂²u/∂y²) = c² ∇²u</div>
+
+<p><code>u(x, y, t)</code> が波の「振れ」、<code>c</code> が波の速さです。
+この式は非常に守備範囲が広く、次のものがすべて同じ形になります。</p>
+
+<table>
+<tr><th>物理系</th><th><code>u</code> の意味</th><th><code>c</code></th></tr>
+<tr><td>音波</td><td>圧力</td><td>音速</td></tr>
+<tr><td>弾性体の SH 波</td><td>面外変位</td><td>√(μ/ρ)</td></tr>
+<tr><td>電磁波（TE）</td><td>電場の1成分</td><td>光速 / n</td></tr>
+<tr><td><strong>津波（線形長波）</strong></td><td>水面の高さ η</td><td>√(gH)（H は水深）</td></tr>
+</table>
+
+<p>屈折率 <code>n</code> は <code>n = c₀/c</code> で定義されます。津波の場合は <code>n = √(H₀/H)</code> となり、
+<strong>水深の変化がそのまま屈折率の変化に対応します</strong>。浅い所ほど屈折率が大きく、波が遅くなります。</p>
+
+<h3>3.2 微分を差分で置き換える</h3>
+
+<p>コンピュータは微分を知りません。連続的な微分を、格子点の上の<strong>引き算</strong>に置き換えます。
+出発点はテイラー展開です。</p>
+
+<div class="formula">u(x + Δx) = u(x) + Δx·u' + (Δx²/2)·u'' + (Δx³/6)·u''' + …
+u(x − Δx) = u(x) − Δx·u' + (Δx²/2)·u'' − (Δx³/6)·u''' + …</div>
+
+<p>2式を足すと奇数次の項が消えて、</p>
+
+<div class="formula">u(x+Δx) + u(x−Δx) = 2u(x) + Δx²·u'' + O(Δx⁴)</div>
+
+<p>これを <code>u''</code> について解けば、<strong>2階中心差分</strong>が得られます。</p>
+
+<div class="formula">u'' ≈ [ u(x+Δx) − 2u(x) + u(x−Δx) ] / Δx²    誤差は O(Δx²)</div>
+
+<p>「誤差 O(Δx²)」は、<strong>格子間隔を半分にすると誤差が1/4になる</strong>という意味です。
+これを2次精度と呼びます。</p>
+
+<h3>3.3 波動方程式を時間発展させる</h3>
+
+<p>空間にも時間にも 3.2 の差分を当てはめます。
+<code>u[j,i]</code> を時刻 <code>n</code>、<code>up</code> を1つ前、<code>un</code> を1つ先とすると、</p>
+
+<div class="formula">(un − 2u + up)/Δt² = c² (u[j,i+1] + u[j,i−1] + u[j+1,i] + u[j−1,i] − 4u[j,i]) / Δx²</div>
+
+<p><code>un</code> について解くと、そのまま計算手順になります。</p>
+
+<pre><code>un[j,i] = 2u[j,i] - up[j,i] + (c*dt/dx)^2 * lap</code></pre>
+
+<p>右辺は既知の量だけでできています。これを<strong>陽解法</strong>（explicit scheme）と呼びます。
+連立方程式を解く必要がなく、単純な掛け算と足し算だけで済むのが利点です。</p>
+
+<h3>3.4 CFL 条件 ―― なぜ時間刻みを小さくしなければならないか</h3>
+
+<div class="box warn">
+<p>ここは数値計算で最初につまずく所です。必ず理解してください。</p>
+</div>
+
+<p>1ステップの間に、波は物理的に <code>c·Δt</code> だけ進みます。
+一方、上の計算式で <code>un[j,i]</code> に影響を与えられるのは<strong>隣の格子点まで</strong>、つまり距離 <code>Δx</code> までです。</p>
+
+<p>もし <code>c·Δt &gt; Δx</code> だと、「本来届くはずの情報が計算式に入ってこない」ことになります。
+このとき数値解は<strong>指数関数的に発散します</strong>（数ステップで <code>NaN</code> だらけになります）。
+これを避ける条件が <strong>CFL 条件</strong>です。2次元では</p>
+
+<div class="formula">c·Δt / Δx ≤ 1/√2 ≈ 0.707</div>
+
+<p>本文のコードでは安全側に <code>0.4〜0.5</code> を使っています。この比をクーラン数と呼びます。</p>
+
+<div class="box note">
+<p><strong>「発散したら Δt を小さくする」は正しいが、原因の切り分けが先</strong></p>
+<p>発散の原因は CFL 違反だけではありません。境界条件のミス、材料の設定ミスでも発散します。
+CFL 数を下げて直るなら安定性の問題、下げても直らないなら別の所にバグがあります。</p>
+</div>
+
+<h3>3.5 数値分散 ―― 格子が粗いと波の速さが狂う</h3>
+
+<p>差分は近似なので、格子の上を進む波の速さは真の <code>c</code> とわずかに違います。
+これを<strong>数値分散</strong>といい、しかも<strong>進行方向によって速さが変わります</strong>（数値的異方性）。</p>
+
+<p>目安として、<strong>1波長あたり最低20点</strong>は取ってください。この文書では
+<code>ppw</code>（points per wavelength）という変数で管理します。</p>
+
+<div class="formula">dx = λ / ppw     ppw = 20 なら 1波長を20分割</div>
+
+<p>屈折率が違う媒質が混ざっている場合は、<strong>いちばん波長が短くなる媒質</strong>を基準にします
+（屈折率が大きいほど波長は短い）。</p>
+
+<h3>3.6 吸収境界 ―― 計算領域の端をどうするか</h3>
+
+<p>計算領域は有限です。何もしないと、端に達した波は<strong>壁で跳ね返って</strong>戻ってきて、
+本来の解と干渉し、絵をめちゃくちゃにします。無限に広い空間を模擬するには、
+端で波を吸収させる必要があります。この文書では2つを併用します。</p>
+
+<h4>(a) 1次 Mur 吸収境界</h4>
+<p>「境界に垂直に出ていく波」を仮定して、境界上の値を1つ内側の値から予測します。</p>
+<pre><code>κ = (c*dt - dx) / (c*dt + dx)
+u_new[j,1] = u_old[j,2] + κ * (u_new[j,2] - u_old[j,1])</code></pre>
+<p>実装が数行で済むのが利点ですが、<strong>斜めに入射する波はうまく吸収できません</strong>
+（45°ではおよそ10%が反射します）。</p>
+
+<h4>(b) スポンジ層（減衰層）</h4>
+<p>端から数波長の領域で、毎ステップ場をわずかに減衰させます。</p>
+<pre><code>damp[j,i] = 1 - 0.10 * ((厚み - 端からの距離) / 厚み)^2
+u .*= damp</code></pre>
+<p>減衰を<strong>なめらかに立ち上げる</strong>のが要点です。急に減衰させると、
+そこが新しい「壁」になって反射します。</p>
+
+<div class="box warn">
+<p><strong>スポンジ層の厚みは、セル数ではなく波長で指定する</strong></p>
+<p><code>sponge_cells = 20</code> のようにセル数で固定すると、格子を細かくしたときに
+<strong>物理的な厚みが薄くなり</strong>、吸収性能が落ちます。
+「解像度を上げたのに結果が悪化する」という不可解な現象が起きます
+（第9章に実例があります）。必ず</p>
+<pre><code>sponge_cells = round(Int, 3.0 * λ0 / dx)   # 3波長ぶん</code></pre>
+<p>のように書いてください。</p>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch4">4. 段階1：平面波の斜め入射を解析的に解く</h2>
+
+<p>いきなり時間発展を書く前に、<strong>答えを知っておく</strong>ことが重要です。
+数値解が正しいかどうかを判定する基準がなければ、デバッグができないからです。</p>
+
+<h3>4.1 時間調和の仮定と Helmholtz 方程式</h3>
+
+<p>単一周波数 ω で振動している状態を考え、<code>u(x,y,t) = Re[ U(x,y) e^{−iωt} ]</code> と置きます。
+これを波動方程式に入れると時間微分が <code>−ω²</code> に化けて、時間を含まない式になります。</p>
+
+<div class="formula">∇²U + n²k₀² U = 0        （k₀ = 2π/λ₀）</div>
+
+<p>これを <strong>Helmholtz 方程式</strong>といいます。</p>
+
+<h3>4.2 境界条件から Snell の法則を導く</h3>
+
+<p>境界を <code>x = 0</code> の鉛直線とし、<code>x&lt;0</code> を媒質1（屈折率 n₁）、<code>x&gt;0</code> を媒質2（n₂）とします。
+入射角は境界法線（x軸）から測って θ₁ です。3つの平面波を用意します。</p>
+
+<div class="formula">入射波   exp[ i(k1x·x + ky·y) ]
+反射波   r · exp[ i(−k1x·x + ky·y) ]
+屈折波   t · exp[ i( k2x·x + ky·y) ]</div>
+
+<p>ここで<strong>すべての波が同じ <code>ky</code> をもつ</strong>ことに注目してください。
+これは天下り的な仮定ではありません。境界上（<code>x=0</code>）で3つの波の位相が
+<strong>すべての y について</strong>つじつまが合う必要があるので、そうなるしかないのです。</p>
+
+<p><code>ky = k₁ sinθ₁ = k₂ sinθ₂</code> であり、<code>k = n k₀</code> なので、これは</p>
+
+<div class="formula">n₁ sinθ₁ = n₂ sinθ₂        ← Snell の法則</div>
+
+<p>そのものです。<strong>Snell の法則とは「境界に平行な波数成分の保存則」である</strong>
+――これがこの文書全体でいちばん大事な一文です。第6章以降の検証はすべてこれを使います。</p>
+
+<p>残りの未知数 <code>r, t</code> は、<code>U</code> と <code>∂U/∂x</code> が境界で連続という条件から決まります。</p>
+
+<div class="formula">1 + r = t
+i·k1x(1 − r) = i·k2x·t
+　→　r = (k1x − k2x)/(k1x + k2x),  t = 2k1x/(k1x + k2x)</div>
+
+<p>これを Fresnel 係数といいます。</p>
+
+<h3>4.3 コード</h3>
+
+<p>時間発展のループがないので、計算はグリッド上の指数関数の評価だけです。一瞬で終わります。
+以下を <code>refraction_plane_wave.jl</code> という名前で保存してください。</p>
+
+<pre><code>using Plots, Printf
+gr()
+
+const λ0     = 1.0     # 基準波長
+const n1     = 1.0     # 媒質1の屈折率
+const n2     = 1.5     # 媒質2の屈折率
+const θ1_deg = 35.0    # 入射角 [deg]
+const A      = 1.0     # 振幅
+
+function solve_interface(λ0, n1, n2, θ1)
+    k0  = 2π / λ0
+    k1, k2 = n1 * k0, n2 * k0
+    ky  = k1 * sin(θ1)          # 境界に平行な成分（保存される）
+    k1x = k1 * cos(θ1)
+    # k2² &lt; ky² なら虚数 → 全反射（エバネッセント波）
+    # sqrt(Complex(...)) は Im ≥ 0 の枝を返すので x&gt;0 で減衰する
+    k2x = sqrt(Complex(k2^2 - ky^2))
+    r = (k1x - k2x) / (k1x + k2x)
+    t = 2k1x / (k1x + k2x)
+    return (; k0, k1, k2, ky, k1x, k2x, r, t)
+end
+
+function field(x, y, s)
+    if x &lt; 0
+        A * (exp(im*(s.k1x*x + s.ky*y)) + s.r*exp(im*(-s.k1x*x + s.ky*y)))
+    else
+        A * s.t * exp(im*(s.k2x*x + s.ky*y))
+    end
+end
+
+θ1 = deg2rad(θ1_deg)
+s  = solve_interface(λ0, n1, n2, θ1)
+θ2 = asin(n1 * sin(θ1) / n2)
+
+@printf("屈折角 θ2 = %.3f deg\n", rad2deg(θ2))
+@printf("r = %.4f, t = %.4f\n", real(s.r), real(s.t))
+# エネルギー保存の検算：R + T = 1 になるはず
+R = abs2(s.r); T = real(s.k2x)/s.k1x * abs2(s.t)
+@printf("R = %.6f, T = %.6f, R+T = %.6f\n", R, T, R+T)
+
+# 描画
+dx = λ0 / max(n1,n2) / 24
+xs = range(-4λ0, 4λ0, step = dx)
+ys = range(-4λ0, 4λ0, step = dx)
+U  = [field(x, y, s) for y in ys, x in xs]   # U[j,i] の並びになる
+
+anim = @animate for k in 0:47
+    heatmap(xs./λ0, ys./λ0, real.(U .* exp(-im*2π*k/48));
+            c = cgrad(:RdBu, rev=true), clims = (-1.6, 1.6),
+            aspect_ratio = :equal, xlabel = "x / λ0", ylabel = "y / λ0")
+    vline!([0.0], lc = :white, lw = 2, label = "")
+end
+gif(anim, "refraction_anim.gif", fps = 20)</code></pre>
+
+<div class="box ok">
+<p><strong>この段階で確認すること</strong></p>
+<ul>
+<li><code>θ2 = 22.481 deg</code> と出るか（n₁=1, n₂=1.5, θ₁=35° のとき）</li>
+<li><code>R + T = 1.000000</code> になるか。<strong>これは強力な検算です。</strong>
+式の写し間違いがあると、まずここが 1 から外れます</li>
+<li>図で、境界の右側では<strong>波長が短くなり</strong>（λ₂ = λ₀/1.5）、波面が折れているか</li>
+<li>左側に<strong>市松模様</strong>が出るか（入射波と反射波の干渉です。バグではありません）</li>
+</ul>
+</div>
+
+<figure>
+  <img src="img/refraction_snapshot.png" alt="平面波の斜め入射（解析解）">
+  <figcaption>段階1の出力。左が媒質1、右が媒質2。右側で波面の間隔が狭くなり、傾きが変わっています。</figcaption>
+</figure>
+
+<div class="box note">
+<p><strong>試してみるとよい設定</strong></p>
+<p><code>n1 = 1.5, n2 = 1.0, θ1_deg = 60.0</code> にすると全反射になります（臨界角は 41.8°）。
+<code>k2x</code> が純虚数になり、媒質2側では波が伝わらずに指数関数的に減衰します
+（エバネッセント波）。<code>|r| = 1</code>、<code>R = 1</code>, <code>T = 0</code> になることを確認してください。</p>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch5">5. 段階2：波動方程式を時間発展で解く（FDTD）</h2>
+
+<p>解析解では「定常状態」しか見られません。波源から波頭が伝わっていく様子を見るには、
+時間発展を直接計算する必要があります。この手法を <strong>FDTD</strong>
+（Finite-Difference Time-Domain、時間領域差分法）と呼びます。</p>
+
+<h3>5.1 全体の構造</h3>
+
+<p>やることは第3章の式をループで回すだけです。</p>
+
+<pre><code>for n in 1:nsteps
+    t = n * dt
+    (1) 内部の格子点を更新       un = 2u - up + (c dt/dx)² ∇²u
+    (2) 境界を処理               Mur 吸収境界
+    (3) 波源を与える             un[波源の位置] = 駆動関数(t)
+    (4) スポンジ層で減衰させる
+    (5) 配列を入れ替える         up, u, un = u, un, up
+    (6) ときどき絵を保存する
+end</code></pre>
+
+<p>(5) の入れ替えが重要です。配列を毎回新しく確保すると、
+メモリ確保のコストで<strong>10倍以上遅くなります</strong>。3つの配列を使い回してください。</p>
+
+<h3>5.2 核心部分</h3>
+
+<pre><code># 場（[j,i] = [y方向, x方向]）
+up = zeros(Ny, Nx)   # 1つ前の時刻
+u  = zeros(Ny, Nx)   # 現在
+un = zeros(Ny, Nx)   # 1つ先
+
+# 係数を先に計算しておく（ループ内で毎回計算しない）
+cc  = [(c[j,i]*dt/dx)^2 for j in 1:Ny, i in 1:Nx]
+mur = [(c[j,i]*dt - dx)/(c[j,i]*dt + dx) for j in 1:Ny, i in 1:Nx]
+
+for n in 1:nsteps
+    t = n * dt
+
+    # (1) 内部の更新。i が外、j が内（列優先だから）
+    @inbounds for i in 2:(Nx-1)
+        for j in 2:(Ny-1)
+            lap = u[j,i+1] + u[j,i-1] + u[j+1,i] + u[j-1,i] - 4.0*u[j,i]
+            un[j,i] = 2.0*u[j,i] - up[j,i] + cc[j,i]*lap
+        end
+    end
+
+    # (2) Mur 吸収境界（四辺）
+    @inbounds for j in 2:(Ny-1)
+        un[j,1]  = u[j,2]      + mur[j,1] *(un[j,2]      - u[j,1])
+        un[j,Nx] = u[j,Nx-1]   + mur[j,Nx]*(un[j,Nx-1]   - u[j,Nx])
+    end
+    @inbounds for i in 1:Nx
+        un[1,i]  = u[2,i]      + mur[1,i] *(un[2,i]      - u[1,i])
+        un[Ny,i] = u[Ny-1,i]   + mur[Ny,i]*(un[Ny-1,i]   - u[Ny,i])
+    end
+
+    # (3) 波源（次節）
+    # (4) スポンジ層
+    @inbounds for k in eachindex(un)
+        un[k] *= damp[k];  u[k] *= damp[k]
+    end
+
+    # (5) 入れ替え
+    up, u, un = u, un, up
+end</code></pre>
+
+<h3>5.3 完成版のコード</h3>
+
+<p>ここから先は分量が多くなるので、リポジトリの
+<code>wave_refraction/refraction_beam_fdtd.jl</code> を読みながら進めてください。
+コメントが日本語で入っています。次章の内容（有限幅ビーム）も含んだ形になっています。</p>
+
+<div class="box ok">
+<p><strong>この段階で確認すること</strong></p>
+<ul>
+<li>クーラン数を 0.8 にしてみて、<strong>実際に発散すること</strong>を目で見る（NaN が出る、値が爆発する）。
+安定条件が本物であることを一度体験しておくと、後で必ず役に立ちます</li>
+<li>スポンジ層と Mur 境界を両方切ってみて、端で波が跳ね返る様子を見る</li>
+</ul>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch6">6. 段階3：有限の幅をもつビームにする</h2>
+
+<p>領域全体が波で埋まっていると、どこが入射波でどこが屈折波か分かりません。
+短冊状のビームにして、屈折する様子をはっきり見えるようにします。</p>
+
+<h3>6.1 波源の作り方 ―― 位相をずらして方向を決める</h3>
+
+<p>左端 <code>x = 0</code> の一部区間（開口、アパーチャ）だけを揺らします。
+このとき<strong>開口に沿って駆動のタイミングを少しずつずらす</strong>と、
+射出される波面が傾きます。フェーズドアレイレーダーと同じ原理です。</p>
+
+<div class="formula">τ = t − (y − y_src)·sinθ₁ / c₁
+駆動 = 包絡(τ) · sin(ω τ)</div>
+
+<p>この遅延 <code>(y − y_src)·sinθ₁/c₁</code> は、4.2 節の
+「境界に平行な波数成分 <code>ky</code>」を時間の言葉で書き直したものです。同じことを言っています。</p>
+
+<pre><code>@inline function drive(y, t, y_src)
+    τ = t - (y - y_src) * sin(θ1) / c1
+    τ &lt;= 0 &amp;&amp; return 0.0
+    # 立ち上がりをなめらかにする（急に始めると余計な周波数が入る）
+    env = τ &lt; n_ramp*T0 ? 0.5*(1 - cos(π*τ/(n_ramp*T0))) : 1.0
+    return A * env * sin(ω * τ)
+end
+
+# 開口の窓（ガウシアン）。r は伝播方向に垂直な座標
+w0 = W_beam * λ0 / 2                 # W_beam = 強度 1/e² 全幅
+for j in 1:Ny
+    r = (ys[j] - y_src) * cos(θ1)
+    wsrc[j] = abs(r) &lt;= 2*w0 ? exp(-(r/w0)^2) : 0.0
+end
+
+# 毎ステップ、開口の部分だけ上書きする（窓の外は吸収境界のまま）
+for j in 1:Ny
+    w = wsrc[j];  w == 0.0 &amp;&amp; continue
+    un[j,1] = w * drive(ys[j], t, y_src) + (1-w) * un[j,1]
+end</code></pre>
+
+<h3>6.2 回折 ―― ビームは必ず広がる</h3>
+
+<p>幅の有限なビームは、進むにつれて必ず横に広がります。これは<strong>数値誤差ではなく物理</strong>です。
+幅 <code>W</code> のビームの発散半角と、まっすぐ進んでいられる距離（レイリー長）は</p>
+
+<div class="formula">発散半角 ≈ λ / W        レイリー長 ≈ W² / λ</div>
+
+<p>したがって、伝播距離 <code>L</code> にわたって短冊の形を保ちたければ</p>
+
+<div class="formula">W ≫ √(λ L)</div>
+
+<p>が条件になります。λ=1, L=16 なら √(λL) = 4 なので、<code>W = 5λ</code> 程度は必要です。
+<code>W = 4λ</code> だと目に見えて広がります。</p>
+
+<div class="box note">
+<p><strong>よくある誤解：「斜めに射出しているから広がるのでは？」</strong></p>
+<p>違います。開口に線形の位相をかける操作は、角度スペクトルを平行移動させるだけで、
+<strong>その幅を変えません</strong>。実際、同じ垂直幅 <code>W</code> のビームを θ=0° と θ=35° で射出して
+ビーム軸に沿った同じ距離で比較すると、幅の差は数 % 以内です
+（<code>beam_spread_test.jl</code> でこれを確かめられます）。
+発散角は<strong>伝播方向に垂直に測った幅 <code>W</code> だけ</strong>で決まります。</p>
+</div>
+
+<h3>6.3 周波数領域モニタ ―― 「絵の見え方」の罠</h3>
+
+<p>瞬時の場 <code>u(x,y,t)</code> をそのまま描くと、干渉縞だらけで賑やかになり、
+ビームの太さが分かりません。単一周波数の<strong>複素振幅</strong>を取り出すと、きれいな絵になります。</p>
+
+<p>計算しながら次を足し込むだけです（走査 DFT）。</p>
+
+<div class="formula">U ≈ (2/N) Σₙ uₙ · exp(+i ω tₙ)     ← 定常状態になってからの N ステップ</div>
+
+<pre><code>Udft = zeros(ComplexF64, Ny, Nx)
+# ... 時間ループの中で、末尾の数周期だけ
+if n &gt;= n_dft_start
+    e = cis(ω * t)                 # cis(x) = exp(im*x)
+    @inbounds for k in eachindex(Udft)
+        Udft[k] += u[k] * e
+    end
+    n_dft += 1
+end
+# ループの後で
+Udft .*= 2 / n_dft</code></pre>
+
+<div class="box warn">
+<p><strong>振幅 |U| と強度 |U|² を混同しない</strong></p>
+<p>振幅は強度の平方根なので、<strong>強度1%の裾が振幅では10%として表示されます</strong>。
+振幅で描くとビームが実際より遥かに太く見えます。
+ビームの太さを議論するときは必ず<strong>強度</strong>で見てください。
+論文や商用ソフトの図が <code>|E|</code> 表示のことは多いので、比較するときは要注意です。</p>
+</div>
+
+<figure>
+  <img src="img/refraction_beam_intensity.png" alt="有限幅ビームの強度分布">
+  <figcaption>周波数領域モニタで得た強度 |U|²。左側の縦縞は入射波と反射波の干渉（定在波）です。</figcaption>
+</figure>
+
+<h3>6.4 検証 ―― 位相勾配から ky を測る</h3>
+
+<div class="box warn">
+<p>ここが本章でいちばん重要な節です。</p>
+</div>
+
+<p>「屈折角が正しいか」を確かめる素朴な方法は、
+強度の重心（ビームの中心）を2か所で測って傾きを出すことです。しかしこれは<strong>あてになりません</strong>。
+実際にやってみると、格子解像度を変えるだけで結果が1度以上ふらつきます。
+ビームの裾のわずかな非対称性を拾ってしまうためです。</p>
+
+<p>はるかに信頼できるのは、<strong>複素振幅の位相勾配から <code>ky</code> を直接測る</strong>方法です。
+4.2 節で見たとおり <code>ky</code> は境界で保存されるので、これは Snell の法則そのものの検証になります。</p>
+
+<pre><code>「隣の点との位相差 ÷ 格子間隔」を、強度で重み付けして平均する
+
+ky = Σ |U|² · arg( U[j+1,i] · conj(U[j,i]) )  /  Σ |U|²  /  dy</code></pre>
+
+<pre><code>function ky_at(U, i, ys)
+    num = 0.0; den = 0.0
+    dy = ys[2] - ys[1]
+    for j in 1:(length(ys)-1)
+        w = abs2(U[j,i])
+        den += w
+        num += w * angle(U[j+1,i] * conj(U[j,i]))
+    end
+    return num / den / dy
+end</code></pre>
+
+<p>媒質1側でも媒質2側でも同じ値になるはずです（<code>ky = k₀ n₁ sinθ₁</code>）。
+そこから <code>θ₂ = asin(ky / k₂)</code> を逆算します。</p>
+
+<div class="box ok">
+<p><strong>実測値</strong>（n₁=1.0 → n₂=1.5, θ₁=35°, 理論値 θ₂ = 22.481°）</p>
+<table>
+<tr><th>格子解像度</th><th>重心法</th><th>位相勾配法</th></tr>
+<tr><td>ppw = 20</td><td>+0.63°</td><td><strong>−0.004°</strong></td></tr>
+<tr><td>ppw = 30</td><td>−0.26°</td><td><strong>+0.034°</strong></td></tr>
+<tr><td>ppw = 40</td><td>−0.86°</td><td><strong>+0.075°</strong></td></tr>
+</table>
+<p>位相勾配法は0.1°以内で一致します。<strong>「シミュレーションが1%ずれている」と思ったら、
+まず測り方を疑ってください。</strong></p>
+</div>
+
+<figure>
+  <img src="img/refraction_beam_front.png" alt="波頭が境界に到達する瞬間">
+  <figcaption>波源から立ち上がった波頭が境界を越えて媒質2に入っていく瞬間。
+  破線は Snell の法則から引いた理論的な光線経路です。</figcaption>
+</figure>
+
+
+<!-- ============================================================ -->
+<h2 id="ch7">7. 段階4：なぜ Maxwell 方程式が必要か</h2>
+
+<div class="box warn">
+<p><strong>ここまでのスカラー波モデルでは、負の屈折率は原理的に扱えません。</strong></p>
+<p>波動方程式 <code>∂²u/∂t² = c²∇²u</code> に入るのは <code>c² = c₀²/n²</code> だけで、
+<strong><code>n</code> の符号が式のどこにも現れません</strong>。
+<code>n = −1.5</code> と入力しても <code>n = +1.5</code> と完全に同じ結果になります。</p>
+</div>
+
+<h3>7.1 負の屈折率には何が要るか</h3>
+
+<p>屈折率は <code>n = √(εμ)</code> です。<code>n</code> が負になるのは
+<strong>誘電率 ε と透磁率 μ が同時に負</strong>のときだけです。
+したがって、電場と磁場を別々に持つ<strong>1階の連立系（Maxwell 方程式）</strong>が必要になります。</p>
+
+<p>さらに、<code>ε &lt; 0</code> や <code>μ &lt; 0</code> は<strong>必ず周波数に依存します</strong>
+（分散のない負の屈折率は因果律とエネルギー保存に反することが証明できます）。
+つまり分散モデルも同時に組み込まなければなりません。</p>
+
+<h3>7.2 2次元 TM の Maxwell 方程式</h3>
+
+<p>規格化単位（ε₀ = μ₀ = c₀ = 1）で、電場が面外成分 <code>Ez</code> だけの場合を考えます。</p>
+
+<div class="formula">∂Hx/∂t = −∂Ez/∂y
+∂Hy/∂t =  ∂Ez/∂x
+∂Ez/∂t =  ∂Hy/∂x − ∂Hx/∂y</div>
+
+<h3>7.3 Yee 格子 ―― 場を半分ずらして配置する</h3>
+
+<p>この連立系を差分化するとき、<code>Ez</code> と <code>H</code> を<strong>同じ点に置いてはいけません</strong>。
+空間で半セル、時間で半ステップずらして配置します。これを Yee 格子といいます。</p>
+
+<table>
+<tr><th>場</th><th>空間位置</th><th>時刻</th></tr>
+<tr><td><code>Ez</code></td><td>(xᵢ, yⱼ)</td><td>整数 n</td></tr>
+<tr><td><code>Hx</code></td><td>(xᵢ, yⱼ₊½)</td><td>半整数 n+½</td></tr>
+<tr><td><code>Hy</code></td><td>(xᵢ₊½, yⱼ)</td><td>半整数 n+½</td></tr>
+</table>
+
+<p>こうすると、すべての微分が<strong>中心差分</strong>になり2次精度が保たれます。
+同じ点に置くと精度が落ち、さらに数値的に不安定になります。</p>
+
+<pre><code># H を n−1/2 → n+1/2
+Hx[j,i] += -dt * (Ez[j+1,i] - Ez[j,i]) / dx
+Hy[j,i] +=  dt * (Ez[j,i+1] - Ez[j,i]) / dx
+
+# Ez を n → n+1
+Ez[j,i] += dt * ((Hy[j,i] - Hy[j,i-1])/dx - (Hx[j,i] - Hx[j-1,i])/dx)</code></pre>
+
+<h3>7.4 分散媒質と ADE 法</h3>
+
+<p>周波数依存の <code>ε(ω)</code> は、そのままでは時間領域の計算に入れられません
+（時間領域では畳み込みになってしまう）。
+そこで<strong>補助微分方程式</strong>（Auxiliary Differential Equation, ADE）を1本追加して、
+分極 <code>P</code> の時間発展として表現します。</p>
+
+<p>この文書では、電気と磁気に共通の次のモデルを使います。</p>
+
+<div class="formula">ε(ω) = μ(ω) = 1 + S / (ω_res² − 2iδω − ω²)</div>
+
+<table>
+<tr><th>モデル</th><th>設定</th><th>意味</th></tr>
+<tr><td>Lorentz</td><td>ω_res &gt; 0</td><td>共鳴をもつ物質。S = Δε·ω_res²</td></tr>
+<tr><td>Drude</td><td>ω_res = 0</td><td>金属的。S = ωp²、δ = γ/2</td></tr>
+</table>
+
+<p>この形なら、対応する ADE は両方とも同じ2階の方程式になります。</p>
+
+<div class="formula">∂²P/∂t² + 2δ ∂P/∂t + ω_res² P = S·E</div>
+
+<p>中心差分で離散化すると、<code>P</code> の更新は3項漸化式になります。</p>
+
+<pre><code>a  = 1/dt^2 + δ/dt
+C1 = (2/dt^2 - ω_res^2) / a
+C2 = (δ/dt - 1/dt^2) / a
+C3 = S / a
+
+P_new = C1*P + C2*P_prev + C3*E          # P を1つ進める
+Ez += dt * (∇×H) - (P_new - P)           # ∂E/∂t = ∇×H − ∂P/∂t</code></pre>
+
+<p>磁気側もまったく同じ形（<code>P → M</code>, <code>E → H</code>）です。</p>
+
+
+<!-- ============================================================ -->
+<h2 id="ch8">8. 段階5：負の屈折率</h2>
+
+<h3>8.1 決定的な工夫 ―― ε と μ を同じにする</h3>
+
+<div class="box ok">
+<p><code>ε(ω) = μ(ω)</code> に揃えると、インピーダンス <code>Z = √(μ/ε) = 1</code> が真空と一致し、
+<strong>界面での反射が理論上ゼロ</strong>になります。</p>
+<p>利点は2つあります。</p>
+<ul>
+<li>反射波が消えるので、絵が劇的に単純になり、負の屈折だけが見える</li>
+<li><strong>界面の表面モードによる数値発散が起きにくくなる</strong></li>
+</ul>
+<p>負の屈折率の FDTD で最も多い失敗が「界面で発散する」ことなので、
+これは実用上きわめて重要です。最初は必ず <code>ε = μ</code> から始めてください。</p>
+</div>
+
+<p>さらに <code>ε = μ</code> なら <code>n = √(εμ) = ε</code> となり、屈折率がそのまま誘電率に等しくなります。
+<code>ε = μ = −1</code> の点を選べば <code>n = −1</code> です。</p>
+
+<h3>8.2 配置</h3>
+
+<ul>
+<li>負の屈折率の板（スラブ）を<strong>計算領域の内部に完全に収める</strong>。左右とも真空で囲む</li>
+<li>スラブを吸収境界に触れさせない（触れると不安定になりやすい）</li>
+<li><code>|n| ≈ 1</code> なので、スラブ内の波長は真空と同じ。格子の細分は不要</li>
+</ul>
+
+<h3>8.3 何が起きるか</h3>
+
+<p>入射角 45° で <code>n = −1</code> のスラブに入ると、屈折角は <strong>−45°</strong> になります。
+符号が負とは、<strong>法線をまたがず、同じ側に折れる</strong>という意味です。
+スラブを出ると元の向きに戻るので、ビームの軌跡は <strong>Z 字</strong>になります。</p>
+
+<figure>
+  <img src="img/negative_index_intensity.png" alt="負の屈折率スラブの強度分布">
+  <figcaption>強度分布。破線は Snell の法則（n が負）から引いた理論経路。
+  第1界面の手前が明るくなっているのは、スラブ内の群速度が遅く、エネルギーが溜まるためです（8.5節）。</figcaption>
+</figure>
+
+<h3>8.4 検証 ―― kx の符号が反転する</h3>
+
+<div class="box ok">
+<p>負の屈折率であることの<strong>決定的な証拠</strong>は、
+スラブ内で <code>kx</code>（伝播方向の波数）の符号が反転することです。
+これは「エネルギーは前に進むのに、位相は後ろ向きに進む」ことを意味します。
+アニメーションでは、スラブ内だけ波の山が逆向きに流れていくのが見えます。</p>
+</div>
+
+<p>測り方は 6.4 節の <code>ky</code> とまったく同じで、微分する向きを x にするだけです。</p>
+
+<pre><code>kx = Σ |U|² · arg( U[j,i+1] · conj(U[j,i]) ) / Σ |U|² / dx</code></pre>
+
+<p>実測値（θ₁ = 45°, n = −0.9989 + 0.0485i）：</p>
+
+<table>
+<tr><th>位置</th><th>kx（実測）</th><th>理論</th></tr>
+<tr><td>スラブ手前（真空）</td><td>+4.29</td><td>+4.44</td></tr>
+<tr><td><strong>スラブ内部</strong></td><td><strong>−4.49</strong></td><td><strong>−4.44</strong></td></tr>
+<tr><td>スラブ後（真空）</td><td>+4.53</td><td>+4.44</td></tr>
+</table>
+
+<p>同時に <code>ky</code> は3つの領域を通して保存されます（誤差 −0.03 % / −1.11 % / −2.42 %）。
+<strong>kx が反転し、ky が保存される</strong>――これが負の屈折の完全な記述です。</p>
+
+<figure>
+  <img src="img/negative_index_zoom.gif" alt="界面付近の拡大">
+  <figcaption>界面付近の拡大（4 ≤ x ≤ 8）。波面が「く」の字に折れ、
+  スラブ内で逆向きに傾いているのがはっきり見えます。</figcaption>
+</figure>
+
+<h3>8.5 群屈折率 ―― なぜ界面にエネルギーが溜まるのか</h3>
+
+<p>屈折率 <code>n</code> は位相の進む速さを、<strong>群屈折率 <code>n_g</code></strong> はエネルギーの進む速さを表します。</p>
+
+<div class="formula">n_g = d(ωn)/dω        群速度 = c / n_g</div>
+
+<p>分散が強い媒質では <code>n_g</code> が <code>n</code> よりずっと大きくなります。
+同じパワーの流れに対してエネルギー密度は <code>n_g</code> に比例するので、
+<code>n_g</code> が大きいほど<strong>スラブの内外に光が「溜まって」見えます</strong>。</p>
+
+<table>
+<tr><th>モデル</th><th>n</th><th>n_g</th><th>スラブ通過時間</th></tr>
+<tr><td>Drude（ωp = √2 ω）</td><td>−1.00</td><td>3.0</td><td>8 周期</td></tr>
+<tr><td>Lorentz（共鳴近く）</td><td>−1.00</td><td><strong>11.0</strong></td><td><strong>41 周期</strong></td></tr>
+</table>
+
+<div class="box note">
+<p><strong>Drude と Lorentz の本質的な違い</strong></p>
+<p>Drude では <code>ε = 1 − ωp²/ω²</code>、<code>n_g = 1 + ωp²/ω²</code> なので、
+<strong><code>n = −1</code> を課した瞬間に <code>n_g = 3</code> が自動的に決まってしまいます</strong>。
+自由なパラメータが <code>ωp</code> ひとつしかないからです。</p>
+<p>Lorentz には共鳴周波数 <code>ω_res</code> という自由度が増えるため、
+<code>n = −1</code> を保ったまま <code>n_g</code> を大きくできます。
+実在のメタマテリアルは共鳴構造でできているので、こちらのほうが現実的です。</p>
+</div>
+
+<h3>8.6 実行する</h3>
+
+<p>完成コードは <code>wave_refraction/negative_index_fdtd.jl</code> です。
+冒頭の <code>PRESET</code> で設定を切り替えます。</p>
+
+<table>
+<tr><th>PRESET</th><th>内容</th></tr>
+<tr><td><code>:ansys</code></td><td>先行研究（Ansys Lumerical の例）の再現。n = −0.88</td></tr>
+<tr><td><code>:ansys_n1</code></td><td>同じ材料で動作周波数を調整し、n = −1 ちょうどにしたもの</td></tr>
+<tr><td><code>:drude</code></td><td>Drude モデル。n = −1, n_g = 3</td></tr>
+</table>
+
+<pre><code>cd wave_refraction
+julia negative_index_fdtd.jl</code></pre>
+
+<p>手元の環境（M シリーズの Mac）で、格子 421×781、6000ステップの計算が約17秒です。</p>
+
+<div class="box ok">
+<p><strong>この段階で確認すること</strong></p>
+<ul>
+<li><code>kx</code> がスラブ内で負になっているか（コンソール出力の【検証2】）</li>
+<li><code>ky</code> が3領域で保存されているか（【検証1】）</li>
+<li>ビーム重心の軌跡が Z 字になっているか（【検証3】）</li>
+<li>アニメーションで、スラブ内の波の山が<strong>逆向きに流れる</strong>のが見えるか</li>
+</ul>
+</div>
+
+<div class="box warn">
+<p><strong>発散したら</strong></p>
+<p><code>ε = μ = −1</code> ちょうどの条件では、スラブが Veselago / Pendry の
+「完全レンズ」になります。この条件では界面の表面モードが
+<strong>すべての平行波数について同時に共鳴し</strong>、エバネッセント波が増幅されます。
+これが FDTD で発散する典型的な原因です。対処は</p>
+<ol>
+<li>損失 δ を大きくする（共鳴が鈍る。ただし吸収が増える）</li>
+<li>CFL 数を下げる</li>
+<li>点波源をスラブのすぐ近くに置かない（エバネッセント成分を励起しない）</li>
+</ol>
+<p>本文の設定で発散しないのは、平行ビームを使っておりエバネッセント成分がほとんど無いためです。</p>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch9">9. よくある失敗と、その見つけ方</h2>
+
+<p>ここに挙げるのは、この計算を組み立てる過程で<strong>実際に踏んだ失敗</strong>です。
+どれも「絵は一応それらしく出る」ので厄介です。</p>
+
+<h3>9.1 解像度を上げたのに結果が悪化する</h3>
+
+<p><strong>症状：</strong> ppw を 20 → 30 → 40 と上げたら、屈折角の誤差が
+−0.19° → −1.16° → −1.74° と<strong>大きくなった</strong>。</p>
+
+<p><strong>原因：</strong> スポンジ層の厚みを <code>sponge_cells = 20</code> とセル数で固定していた。
+格子を細かくすると物理的な厚みが 0.67λ → 0.33λ と薄くなり、
+吸収が急峻になって反射が増えていた。</p>
+
+<p><strong>対処：</strong> 厚みを波長で指定する。</p>
+<pre><code>sponge_cells = round(Int, 3.0 * λ0 / dx)</code></pre>
+
+<p><strong>教訓：</strong> 収束テスト（解像度を変えて答えが1点に近づくか見る）は必ずやってください。
+近づかないなら、離散化以外の場所にバグがあります。</p>
+
+<h3>9.2 測定点が吸収層の中に入っていた</h3>
+
+<p><strong>症状：</strong> ビーム重心の軌跡を細かく出力したら、途中から折れ曲がって下がっていた。</p>
+
+<p><strong>原因：</strong> 測定用のプローブ位置が吸収層と重なっていた。当然そこでは波が減衰している。</p>
+
+<p><strong>対処：</strong> プローブが吸収層に入っていないか、コードで自動チェックして警告を出す。</p>
+
+<h3>9.3 波源のすぐ横に吸収層を置いてしまった</h3>
+
+<p><strong>症状：</strong> 強度マップが、波源のある <code>x ≈ 0</code> 以外まっ黒になった。</p>
+
+<p><strong>原因：</strong> 吸収層を四辺すべてに入れたため、左端の波源から出た直後のビームが
+3λ ぶんの吸収層を通過し、<strong>約150倍に減衰</strong>していた。</p>
+
+<p><strong>対処：</strong> 波源のある辺には吸収層を置かない（Mur 境界に任せる）。</p>
+
+<h3>9.4 界面セルの材料を「平均」して壊した</h3>
+
+<p><strong>症状：</strong> 界面反射を減らそうとして境界セルの <code>ωp²</code> を半分にしたら、結果が完全に壊れた。</p>
+
+<p><strong>原因：</strong> <code>ωp² = 2ω²</code> のときに半分にすると、そのセルだけ <strong><code>ε = 0</code></strong> になる。
+これは epsilon-near-zero と呼ばれる病的な状態で、位相速度が無限大になる。</p>
+
+<p><strong>教訓：</strong> 材料パラメータの平均は「<code>ε</code> を平均する」のか
+「<code>ωp²</code> を平均する」のかで結果がまったく違います。安易に平均しないでください。</p>
+
+<h3>9.5 ビームが広がるのは物理か、バグか</h3>
+
+<p>回折は物理です（6.2節）。バグと切り分けるには、<strong>境界を外して一様媒質で走らせ、
+理論式 <code>W(z) = W₀√(1+(z/z_R)²)</code> と比べてください</strong>。
+一致すれば正常です。この「対照実験」の発想は、数値計算のデバッグで最も強力な道具です。</p>
+
+<h3>9.6 デバッグの基本方針</h3>
+
+<div class="box note">
+<ol>
+<li><strong>まず解析解と比べる</strong>。解析解がない問題は、解析解がある簡単な場合に落として確かめる</li>
+<li><strong>保存量を検算する</strong>。エネルギー（R+T=1）、境界に平行な波数 ky など</li>
+<li><strong>収束テストをする</strong>。解像度を2倍にして誤差が想定どおり減るか</li>
+<li><strong>対照実験をする</strong>。疑っている要素を外した設定（例：屈折率差をゼロにする）で走らせ、
+症状が消えるか見る</li>
+<li><strong>測り方を疑う</strong>。「1%ずれている」の原因が測定方法だったことは実際に起きました</li>
+</ol>
+</div>
+
+
+<!-- ============================================================ -->
+<h2 id="ch10">10. 付録</h2>
+
+<h3>10.1 ファイル一覧</h3>
+
+<table>
+<tr><th>ファイル</th><th>内容</th></tr>
+<tr><td><code>refraction_plane_wave.jl</code></td><td>段階1。Helmholtz 方程式の厳密解</td></tr>
+<tr><td><code>refraction_beam_fdtd.jl</code></td><td>段階2・3。スカラー波 FDTD、有限幅ビーム、周波数領域モニタ</td></tr>
+<tr><td><code>negative_index_fdtd.jl</code></td><td>段階4・5。Maxwell + Lorentz/Drude 分散、負の屈折率</td></tr>
+<tr><td><code>beam_spread_test.jl</code></td><td>ビームの発散が射出角度に依存しないことの検証</td></tr>
+<tr><td><code>make_gifs.sh</code></td><td>入射角・波長を変えた GIF をまとめて生成する</td></tr>
+<tr><td><code>negative_zoom/zoom.jl</code></td><td>界面付近を拡大した GIF を生成する</td></tr>
+</table>
+
+<h3>10.2 入射角・波長を変えた例</h3>
+
+<p><code>make_gifs.sh</code> で生成できます。</p>
+
+<table>
+<tr><th>ファイル</th><th>設定</th><th>屈折角（実測 / 理論）</th></tr>
+<tr><td><code>gifs/theta25.gif</code></td><td>θ₁ = 25°</td><td>16.33° / 16.36°</td></tr>
+<tr><td><code>gifs/theta35.gif</code></td><td>θ₁ = 35°</td><td>22.48° / 22.48°</td></tr>
+<tr><td><code>gifs/theta50.gif</code></td><td>θ₁ = 50°</td><td>30.51° / 30.71°</td></tr>
+<tr><td><code>gifs/tir60.gif</code></td><td>n₁=1.5→n₂=1.0, θ₁=60°</td><td>全反射（臨界角 41.8°）</td></tr>
+<tr><td><code>gifs/shortwave.gif</code></td><td>領域を1.5倍（波長2/3相当）</td><td>22.45° / 22.48°</td></tr>
+</table>
+
+<div class="box note">
+<p><strong>波長を単独で変えても何も起きない</strong></p>
+<p>コード中では領域サイズもビーム幅も λ₀ 単位で指定しています。
+そのため <code>λ0</code> だけを変えても<strong>全体が相似に拡大縮小するだけで、絵は同一</strong>です。
+物理的に意味があるのは「領域が波長何個分か」という比のほうです。</p>
+</div>
+
+<h3>10.3 パラメータの早見表</h3>
+
+<table>
+<tr><th>変数</th><th>意味</th><th>目安</th></tr>
+<tr><td><code>ppw</code></td><td>1波長あたりの格子点数</td><td>20以上。40で数値分散はほぼ無視できる</td></tr>
+<tr><td><code>CFL</code></td><td>クーラン数</td><td>2次元では 0.707 未満。0.4〜0.5 が安全</td></tr>
+<tr><td><code>W_beam</code></td><td>ビーム幅（強度 1/e² 全幅）</td><td>W ≫ √(λL)。伝播距離16λなら5λ以上</td></tr>
+<tr><td><code>sponge_λ</code></td><td>吸収層の厚み</td><td>3λ 程度。<strong>必ず波長で指定</strong></td></tr>
+<tr><td><code>n_ramp</code></td><td>波源の立ち上がり周期数</td><td>波頭を見たいなら2〜3、単色性が要るなら10〜20</td></tr>
+<tr><td><code>n_dft_T0</code></td><td>周波数領域モニタの積算周期数</td><td>8程度。必ず定常状態に達してから</td></tr>
+</table>
+
+<h3>10.4 用語</h3>
+
+<table>
+<tr><td><strong>FDTD</strong></td><td>Finite-Difference Time-Domain。時間領域差分法</td></tr>
+<tr><td><strong>ADE</strong></td><td>Auxiliary Differential Equation。分散を補助方程式で表す手法</td></tr>
+<tr><td><strong>Yee 格子</strong></td><td>電場と磁場を半セル・半ステップずらして配置する格子</td></tr>
+<tr><td><strong>CFL 条件</strong></td><td>陽解法の安定条件。1ステップで波が1セル以上進んではいけない</td></tr>
+<tr><td><strong>数値分散</strong></td><td>離散化のせいで波の速さが真の値からずれる現象</td></tr>
+<tr><td><strong>エバネッセント波</strong></td><td>伝播せず指数関数的に減衰する波。全反射時に境界の向こう側に生じる</td></tr>
+<tr><td><strong>群屈折率</strong></td><td>n_g = d(ωn)/dω。エネルギーの伝わる速さ c/n_g を決める</td></tr>
+<tr><td><strong>メタマテリアル</strong></td><td>波長より小さい構造を並べて、自然界にない ε, μ を実現した人工物質</td></tr>
+</table>
+
+<h3>10.5 次に進むには</h3>
+
+<ul>
+<li><strong>吸収境界を PML にする</strong>。1次 Mur は斜め入射に弱い。
+1階系（Maxwell）なら CPML の定式化が標準的で、実装も比較的容易</li>
+<li><strong>点波源で完全レンズを見る</strong>。<code>n = −1</code> のスラブは
+厚さ d に対して 2d 離れた位置に像を再生する（Pendry の perfect lens）。
+ただし発散しやすいので損失の調整が要る</li>
+<li><strong>津波への応用</strong>。3.1節のとおり線形長波は同じ方程式に従い、
+<code>n = √(H₀/H)</code> なので<strong>水深の配置が屈折率の設計になります</strong>。
+周期的な水深構造で波を曲げる、集める、遮る、といった設計が考えられます</li>
+</ul>
+
+<hr>
+<p class="small">この文書は Julia 1.12 / Plots.jl 1.41 で動作を確認しています。
+図とアニメーションは同梱のスクリプトで再生成できます。</p>
+
+</div>
+</body>
+</html>

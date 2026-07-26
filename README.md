@@ -3,12 +3,9 @@
 2次元の波動方程式と Maxwell 方程式を Julia で数値的に解き、
 **屈折** と **負の屈折率** を可視化するコード一式です。
 
-📘 **[指導書（HTML）を読む](https://NK-1994.github.io/wave-refraction/guide/)**
+📘 **[指導書を読む](https://nk-1994.github.io/wave-refraction/guide/)**
 — Julia の環境構築から負の屈折率の再現まで、順を追って説明しています。
 数値計算の経験がなくても読めるように書いてあります。
-
-<!-- GitHub Pages を有効にした場合は、上のリンクを
-     https://<ユーザー名>.github.io/<リポジトリ名>/guide/ に差し替えてください -->
 
 ---
 
